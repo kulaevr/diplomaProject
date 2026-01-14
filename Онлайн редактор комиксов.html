@@ -1,0 +1,2938 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Онлайн редактор комиксов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #1e1e2e;
+            color: #cdd6f4;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        header {
+            background-color: #11111b;
+            padding: 1rem;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            flex-shrink: 0;
+        }
+        
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            height: calc(100vh - 80px);
+        }
+        
+        .sidebar {
+            width: 280px;
+            background-color: #181825;
+            padding: 1rem;
+            overflow-y: auto;
+            border-right: 1px solid #313244;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .workspace {
+            flex: 1;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            min-height: 0;
+        }
+        
+        .canvas-container {
+            background-color: #11111b;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            position: relative;
+            cursor: grab;
+            min-height: 300px;
+        }
+        
+        .canvas-container.panning {
+            cursor: grabbing;
+        }
+        
+        #memeCanvas {
+            background-color: white;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+            cursor: crosshair;
+            transform-origin: 0 0;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            bottom: 1rem;
+            right: 1rem;
+            background-color: #181825;
+            border-radius: 8px;
+            padding: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+        
+        .zoom-controls button {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+        
+        .zoom-level {
+            text-align: center;
+            font-size: 0.8rem;
+            padding: 0.25rem;
+        }
+        
+        .pan-hint {
+            position: absolute;
+            top: 1rem;
+            left: 1rem;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            z-index: 10;
+            display: none;
+        }
+        
+        .controls {
+            background-color: #181825;
+            border-radius: 8px;
+            padding: 0.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+            margin-top: auto;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            min-width: 0;
+        }
+        
+        button {
+            background-color: #89b4fa;
+            color: #1e1e2e;
+            border: none;
+            padding: 0.5rem 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s, opacity 0.2s;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            min-height: 36px;
+        }
+        
+        button:hover:not(:disabled) {
+            background-color: #74c7ec;
+        }
+        
+        button:disabled {
+            background-color: #45475a;
+            color: #6c7086;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        
+        .tool-btn {
+            background-color: #313244;
+            color: #cdd6f4;
+            padding: 0.4rem 0.75rem;
+            min-height: 32px;
+        }
+        
+        .tool-btn.active {
+            background-color: #89b4fa;
+            color: #1e1e2e;
+        }
+        
+        input, select, textarea {
+            background-color: #313244;
+            border: 1px solid #45475a;
+            color: #cdd6f4;
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        h1, h2, h3 {
+            color: #cdd6f4;
+            margin-bottom: 0.75rem;
+        }
+        
+        h1 {
+            font-size: 1.5rem;
+        }
+        
+        h2 {
+            font-size: 1.2rem;
+        }
+        
+        .tab-content {
+            display: none;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        
+        .scrollable-content {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 0;
+        }
+        
+        .meme-presets {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .meme-preset {
+            background-color: #313244;
+            border-radius: 4px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .meme-preset:hover {
+            transform: scale(1.03);
+        }
+        
+        .meme-preset img {
+            width: 100%;
+            height: 80px;
+            object-fit: cover;
+        }
+        
+        .preset-name {
+            padding: 0.25rem;
+            font-size: 0.7rem;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .text-input {
+            margin-bottom: 1rem;
+        }
+        
+        .text-input textarea {
+            width: 100%;
+            background-color: #313244;
+            border: 1px solid #45475a;
+            color: #cdd6f4;
+            padding: 0.5rem;
+            border-radius: 4px;
+            resize: vertical;
+            min-height: 60px;
+            font-size: 0.9rem;
+        }
+        
+        .text-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .color-picker {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .color-picker input {
+            width: 40px;
+            height: 30px;
+            padding: 0;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background-color: #1e1e2e;
+            padding: 1.5rem;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        
+        .comic-panel-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .comic-panel-item {
+            aspect-ratio: 1;
+            background-color: #313244;
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+        }
+        
+        .comic-panel-item:hover {
+            background-color: #45475a;
+        }
+        
+        .active {
+            background-color: #89b4fa;
+            color: #1e1e2e;
+        }
+        
+        .export-options {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .export-option {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .tools {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .tool-section {
+            margin-bottom: 1.5rem;
+        }
+        
+        .shapes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .shape-btn {
+            aspect-ratio: 1;
+            background-color: #313244;
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 1rem;
+            color: #cdd6f4;
+        }
+        
+        .shape-btn.active {
+            background-color: #89b4fa;
+            color: #1e1e2e;
+        }
+        
+        .drawing-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .brush-preview {
+            width: 100%;
+            height: 2px;
+            background-color: #cdd6f4;
+            margin-top: 0.5rem;
+        }
+        
+        .tabs {
+            display: flex;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #313244;
+            flex-shrink: 0;
+        }
+        
+        .tab {
+            padding: 0.5rem 0.75rem;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: #cdd6f4;
+            border-bottom: 2px solid transparent;
+            font-size: 0.9rem;
+        }
+        
+        .tab.active {
+            border-bottom: 2px solid #89b4fa;
+            color: #89b4fa;
+        }
+        
+        .panel-controls {
+            margin-top: 1rem;
+        }
+        
+        .status-bar {
+            background-color: #181825;
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-top: 1rem;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        
+        .bubble-controls {
+            margin-top: 1rem;
+        }
+        
+        .undo-redo-container {
+            display: flex;
+            gap: 0.25rem;
+            margin-right: 0.5rem;
+        }
+        
+        .undo-redo-container button {
+            min-width: 36px;
+            padding: 0.4rem;
+        }
+        
+        .undo-redo-container button::before {
+            content: '';
+            font-weight: bold;
+        }
+        
+        #undoBtn::before {
+            content: '↶ ';
+        }
+        
+        #redoBtn::before {
+            content: '↷ ';
+        }
+        
+        .fill-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        
+        .fill-toggle label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        
+        .fill-toggle input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin-right: 0.5rem;
+        }
+        
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+                min-height: calc(100vh - 80px);
+            }
+            
+            .sidebar {
+                width: 100%;
+                max-height: 40vh;
+                border-right: none;
+                border-bottom: 1px solid #313244;
+            }
+            
+            .workspace {
+                min-height: 50vh;
+            }
+            
+            .canvas-container {
+                min-height: 400px;
+            }
+            
+            .controls {
+                max-height: none;
+                overflow-y: visible;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .controls {
+                padding: 0.5rem;
+                gap: 0.5rem;
+            }
+            
+            button {
+                padding: 0.4rem 0.6rem;
+                font-size: 0.85rem;
+                min-height: 32px;
+            }
+            
+            .tool-btn {
+                padding: 0.3rem 0.6rem;
+                min-height: 30px;
+            }
+            
+            .zoom-controls {
+                bottom: 0.5rem;
+                right: 0.5rem;
+            }
+            
+            .zoom-controls button {
+                width: 32px;
+                height: 32px;
+                font-size: 0.9rem;
+            }
+            
+            .meme-presets {
+                grid-template-columns: repeat(3, 1fr);
+                max-height: 150px;
+            }
+            
+            .meme-preset img {
+                height: 60px;
+            }
+            
+            .canvas-container {
+                padding: 0.5rem;
+                min-height: 300px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.5rem;
+            }
+            
+            button {
+                width: 100%;
+            }
+            
+            .meme-presets {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .text-controls {
+                flex-direction: column;
+            }
+            
+            .color-picker {
+                justify-content: space-between;
+            }
+            
+            .tab {
+                padding: 0.5rem;
+                font-size: 0.8rem;
+            }
+            
+            h1 {
+                font-size: 1.3rem;
+            }
+            
+            h2 {
+                font-size: 1.1rem;
+            }
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #181825;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #45475a;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #585b70;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Онлайн редактор комиксов</h1>
+    </header>
+    
+    <div class="container">
+        <div class="sidebar">
+            <div class="tabs">
+                <div class="tab active" data-tab="memes">Мемы</div>
+                <div class="tab" data-tab="comics">Комиксы</div>
+                <div class="tab" data-tab="tools">Инструменты</div>
+            </div>
+            
+            <div class="tab-content active" id="memesTab">
+                <div class="scrollable-content">
+                    <h2>Пресеты мемов</h2>
+                    <div class="meme-presets">
+                        <div class="meme-preset" data-preset="drake">
+                            <img src="https://i.imgflip.com/30b1gx.jpg" alt="Drake Hotline Bling">
+                            <div class="preset-name">Drake</div>
+                        </div>
+                        <div class="meme-preset" data-preset="distracted">
+                            <img src="https://i.imgflip.com/1ur9b0.jpg" alt="Distracted Boyfriend">
+                            <div class="preset-name">Distracted Boyfriend</div>
+                        </div>
+                        <div class="meme-preset" data-preset="change">
+                            <img src="https://i.imgflip.com/23ls.jpg" alt="Change My Mind">
+                            <div class="preset-name">Change My Mind</div>
+                        </div>
+                        <div class="meme-preset" data-preset="button">
+                            <img src="https://i.imgflip.com/1g8my4.jpg" alt="Two Buttons">
+                            <div class="preset-name">Two Buttons</div>
+                        </div>
+                        <div class="meme-preset" data-preset="patrick">
+                            <img src="https://i.imgflip.com/1otk96.jpg" alt="Patrick Star">
+                            <div class="preset-name">Patrick Star</div>
+                        </div>
+                        <div class="meme-preset" data-preset="spongebob">
+                            <img src="https://i.imgflip.com/1bij.jpg" alt="Spongebob">
+                            <div class="preset-name">Spongebob</div>
+                        </div>
+                    </div>
+                    
+                    <h2>Текст</h2>
+                    <div class="text-input">
+                        <textarea id="textInput" placeholder="Введите текст для мема..."></textarea>
+                    </div>
+                    
+                    <div class="text-controls">
+                        <div class="control-group">
+                            <label for="fontSize">Размер шрифта</label>
+                            <input type="range" id="fontSize" min="10" max="100" value="40">
+                        </div>
+                        
+                        <div class="control-group">
+                            <label for="fontFamily">Шрифт</label>
+                            <select id="fontFamily">
+                                <option value="Impact">Impact</option>
+                                <option value="Arial">Arial</option>
+                                <option value="Comic Sans MS">Comic Sans</option>
+                                <option value="Times New Roman">Times New Roman</option>
+                            </select>
+                        </div>
+                        
+                        <div class="control-group color-picker">
+                            <label for="textColor">Цвет текста</label>
+                            <input type="color" id="textColor" value="#ffffff">
+                        </div>
+                        
+                        <div class="control-group color-picker">
+                            <label for="strokeColor">Обводка</label>
+                            <input type="color" id="strokeColor" value="#000000">
+                        </div>
+                    </div>
+                    
+                    <button id="addTextBtn">Добавить текст</button>
+                    <button id="uploadImageBtn">Загрузить изображение</button>
+                    <input type="file" id="imageUpload" accept="image/*" style="display: none;">
+                </div>
+                
+                <div class="status-bar" id="statusBar">Готов к работе. Зажмите Пробел для панорамирования</div>
+            </div>
+            
+            <div class="tab-content" id="comicsTab">
+                <div class="scrollable-content">
+                    <h2>Панели комиксов</h2>
+                    <div class="comic-panel-selector">
+                        <div class="comic-panel-item active" data-panels="1">1</div>
+                        <div class="comic-panel-item" data-panels="2">2</div>
+                        <div class="comic-panel-item" data-panels="3">3</div>
+                        <div class="comic-panel-item" data-panels="4">4</div>
+                        <div class="comic-panel-item" data-panels="6">6</div>
+                        <div class="comic-panel-item" data-panels="9">9</div>
+                    </div>
+                    
+                    <div class="panel-controls">
+                        <div class="control-group">
+                            <label for="panelBorderWidth">Толщина границ</label>
+                            <input type="range" id="panelBorderWidth" min="1" max="10" value="2">
+                        </div>
+                        
+                        <div class="control-group color-picker">
+                            <label for="panelBorderColor">Цвет границ</label>
+                            <input type="color" id="panelBorderColor" value="#000000">
+                        </div>
+                        
+                        <button id="applyPanelsBtn">Применить панели</button>
+                        <button id="clearPanelsBtn">Очистить панели</button>
+                    </div>
+                </div>
+                
+                <div class="status-bar" id="comicStatusBar">Выбрана 1 панель</div>
+            </div>
+            
+            <div class="tab-content" id="toolsTab">
+                <div class="scrollable-content">
+                    <div class="tool-section">
+                        <h2>Инструменты</h2>
+                        <div class="tools">
+                            <button class="tool-btn active" id="textTool">Текст</button>
+                            <button class="tool-btn" id="brushTool">Кисть</button>
+                            <button class="tool-btn" id="shapeTool">Фигуры</button>
+                            <button class="tool-btn" id="fillTool">Заливка</button>
+                            <button class="tool-btn" id="bubbleTool">Речевые бабблы</button>
+                            <button class="tool-btn" id="eraserTool">Стёрка</button>
+                        </div>
+                    </div>
+                    
+                    <div id="textControls">
+                        <h2>Текст</h2>
+                        <div class="text-input">
+                            <textarea id="toolsTextInput" placeholder="Введите текст..."></textarea>
+                        </div>
+                        
+                        <div class="text-controls">
+                            <div class="control-group">
+                                <label for="toolsFontSize">Размер шрифта</label>
+                                <input type="range" id="toolsFontSize" min="10" max="100" value="40">
+                            </div>
+                            
+                            <div class="control-group">
+                                <label for="toolsFontFamily">Шрифт</label>
+                                <select id="toolsFontFamily">
+                                    <option value="Impact">Impact</option>
+                                    <option value="Arial">Arial</option>
+                                    <option value="Comic Sans MS">Comic Sans</option>
+                                    <option value="Times New Roman">Times New Roman</option>
+                                </select>
+                            </div>
+                            
+                            <div class="control-group color-picker">
+                                <label for="toolsTextColor">Цвет текста</label>
+                                <input type="color" id="toolsTextColor" value="#ffffff">
+                            </div>
+                            
+                            <div class="control-group color-picker">
+                                <label for="toolsStrokeColor">Обводка</label>
+                                <input type="color" id="toolsStrokeColor" value="#000000">
+                            </div>
+                        </div>
+                        
+                        <button id="toolsAddTextBtn">Добавить текст</button>
+                    </div>
+                    
+                    <div id="drawingControls" style="display: none;">
+                        <h2>Рисование</h2>
+                        <div class="drawing-controls">
+                            <div class="control-group">
+                                <label for="brushSize">Размер кисти</label>
+                                <input type="range" id="brushSize" min="1" max="50" value="5">
+                                <div class="brush-preview" id="brushPreview"></div>
+                            </div>
+                            
+                            <div class="control-group color-picker">
+                                <label for="brushColor">Цвет кисти</label>
+                                <input type="color" id="brushColor" value="#000000">
+                            </div>
+                        </div>
+                        <button id="clearDrawingBtn">Очистить рисунок</button>
+                    </div>
+                    
+                    <div id="shapeControls" style="display: none;">
+                        <h2>Фигуры</h2>
+                        <div class="shapes">
+                            <div class="shape-btn" data-shape="rectangle">□</div>
+                            <div class="shape-btn" data-shape="circle">○</div>
+                            <div class="shape-btn" data-shape="line">─</div>
+                            <div class="shape-btn" data-shape="triangle">△</div>
+                            <div class="shape-btn" data-shape="arrow">→</div>
+                            <div class="shape-btn" data-shape="star">★</div>
+                            <div class="shape-btn" data-shape="oval">⬭</div>
+                        </div>
+                        
+                        <div class="fill-toggle">
+                            <label>
+                                <input type="checkbox" id="fillShape"> Заливка фигуры
+                            </label>
+                        </div>
+                        
+                        <div class="control-group color-picker">
+                            <label for="shapeColor">Цвет фигуры</label>
+                            <input type="color" id="shapeColor" value="#000000">
+                        </div>
+                        
+                        <div class="control-group color-picker">
+                            <label for="fillColor">Цвет заливки</label>
+                            <input type="color" id="fillColor" value="#ffaa00">
+                        </div>
+                        
+                        <div class="control-group">
+                            <label for="shapeLineWidth">Толщина линии</label>
+                            <input type="range" id="shapeLineWidth" min="1" max="20" value="3">
+                        </div>
+                    </div>
+                    
+                    <div id="fillControls" style="display: none;">
+                        <h2>Заливка областей</h2>
+                        <div class="control-group color-picker">
+                            <label for="fillToolColor">Цвет заливки</label>
+                            <input type="color" id="fillToolColor" value="#ff5555">
+                        </div>
+                        
+                        <div class="control-group">
+                            <label for="fillTolerance">Допуск заливки</label>
+                            <input type="range" id="fillTolerance" min="1" max="100" value="10">
+                            <div id="toleranceValue">10</div>
+                        </div>
+                        
+                        <div class="control-group">
+                            <label for="fillMode">Режим заливки</label>
+                            <select id="fillMode">
+                                <option value="contiguous">Смежная область</option>
+                                <option value="all">Вся холст</option>
+                            </select>
+                        </div>
+                        
+                        <button id="fillAreaBtn">Залить область</button>
+                    </div>
+                    
+                    <div id="bubbleControls" style="display: none;">
+                        <h2>Речевые бабблы</h2>
+                        <div class="shapes">
+                            <div class="shape-btn active" data-bubble="speech">Речь</div>
+                            <div class="shape-btn" data-bubble="thought">Мысли</div>
+                            <div class="shape-btn" data-bubble="shout">Крик</div>
+                        </div>
+                        <div class="control-group">
+                            <label for="bubbleText">Текст баббла</label>
+                            <textarea id="bubbleText" placeholder="Введите текст для баббла..." rows="3"></textarea>
+                        </div>
+                        <div class="control-group">
+                            <label for="bubbleFontSize">Размер шрифта</label>
+                            <input type="range" id="bubbleFontSize" min="10" max="50" value="20">
+                        </div>
+                        <div class="control-group color-picker">
+                            <label for="bubbleColor">Цвет баббла</label>
+                            <input type="color" id="bubbleColor" value="#ffffff">
+                        </div>
+                        <div class="control-group color-picker">
+                            <label for="bubbleBorderColor">Цвет границы</label>
+                            <input type="color" id="bubbleBorderColor" value="#000000">
+                        </div>
+                        <div class="control-group">
+                            <label for="bubbleBorderWidth">Толщина границы</label>
+                            <input type="range" id="bubbleBorderWidth" min="1" max="10" value="2">
+                        </div>
+                        <button id="addBubbleBtn">Добавить баббл</button>
+                    </div>
+                    
+                    <div id="eraserControls" style="display: none;">
+                        <h2>Стёрка</h2>
+                        <div class="drawing-controls">
+                            <div class="control-group">
+                                <label for="eraserSize">Размер стёрки</label>
+                                <input type="range" id="eraserSize" min="1" max="50" value="10">
+                                <div class="brush-preview" id="eraserPreview"></div>
+                            </div>
+                        </div>
+                        <button id="clearAllBtn">Очистить всё</button>
+                    </div>
+                </div>
+                
+                <div class="status-bar" id="toolsStatusBar">Выбран инструмент: Текст</div>
+            </div>
+        </div>
+        
+        <div class="workspace">
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="memeCanvas" width="800" height="600"></canvas>
+                <div class="pan-hint" id="panHint">Зажмите Пробел и перетащите для панорамирования</div>
+            </div>
+            
+            <div class="zoom-controls">
+                <button id="zoomInBtn">+</button>
+                <div class="zoom-level" id="zoomLevel">100%</div>
+                <button id="zoomOutBtn">-</button>
+                <button id="resetZoomBtn">⟳</button>
+            </div>
+            
+            <div class="controls">
+                <button id="exportBtn">Экспорт</button>
+                <button id="importBtn">Импорт</button>
+                <button id="clearBtn">Очистить</button>
+                <div class="undo-redo-container">
+                    <button id="undoBtn" title="Отменить (Ctrl+Z)">Отменить</button>
+                    <button id="redoBtn" title="Повторить (Ctrl+Y)" disabled>Повторить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="exportModal" class="modal">
+        <div class="modal-content">
+            <h2>Экспорт изображения</h2>
+            <div class="export-options">
+                <div class="export-option">
+                    <input type="radio" id="exportPng" name="exportFormat" value="png" checked>
+                    <label for="exportPng">PNG</label>
+                </div>
+                <div class="export-option">
+                    <input type="radio" id="exportJpg" name="exportFormat" value="jpg">
+                    <label for="exportJpg">JPG</label>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button id="cancelExportBtn">Отмена</button>
+                <button id="confirmExportBtn">Экспортировать</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // ====================
+            // DOM элементы
+            // ====================
+            const canvas = document.getElementById('memeCanvas');
+            const ctx = canvas.getContext('2d');
+            const canvasContainer = document.getElementById('canvasContainer');
+            
+            // Элементы управления
+            const textInput = document.getElementById('textInput');
+            const fontSize = document.getElementById('fontSize');
+            const fontFamily = document.getElementById('fontFamily');
+            const textColor = document.getElementById('textColor');
+            const strokeColor = document.getElementById('strokeColor');
+            const addTextBtn = document.getElementById('addTextBtn');
+            const exportBtn = document.getElementById('exportBtn');
+            const importBtn = document.getElementById('importBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const undoBtn = document.getElementById('undoBtn');
+            const redoBtn = document.getElementById('redoBtn');
+            const uploadImageBtn = document.getElementById('uploadImageBtn');
+            const imageUpload = document.getElementById('imageUpload');
+            const exportModal = document.getElementById('exportModal');
+            const cancelExportBtn = document.getElementById('cancelExportBtn');
+            const confirmExportBtn = document.getElementById('confirmExportBtn');
+            const applyPanelsBtn = document.getElementById('applyPanelsBtn');
+            const clearPanelsBtn = document.getElementById('clearPanelsBtn');
+            const panelBorderWidth = document.getElementById('panelBorderWidth');
+            const panelBorderColor = document.getElementById('panelBorderColor');
+            const statusBar = document.getElementById('statusBar');
+            const comicStatusBar = document.getElementById('comicStatusBar');
+            const toolsStatusBar = document.getElementById('toolsStatusBar');
+            const panHint = document.getElementById('panHint');
+            
+            // Элементы управления масштабированием
+            const zoomInBtn = document.getElementById('zoomInBtn');
+            const zoomOutBtn = document.getElementById('zoomOutBtn');
+            const resetZoomBtn = document.getElementById('resetZoomBtn');
+            const zoomLevel = document.getElementById('zoomLevel');
+            
+            // Инструменты
+            const textTool = document.getElementById('textTool');
+            const brushTool = document.getElementById('brushTool');
+            const shapeTool = document.getElementById('shapeTool');
+            const fillTool = document.getElementById('fillTool');
+            const bubbleTool = document.getElementById('bubbleTool');
+            const eraserTool = document.getElementById('eraserTool');
+            const drawingControls = document.getElementById('drawingControls');
+            const shapeControls = document.getElementById('shapeControls');
+            const textControls = document.getElementById('textControls');
+            const fillControls = document.getElementById('fillControls');
+            const bubbleControls = document.getElementById('bubbleControls');
+            const eraserControls = document.getElementById('eraserControls');
+            
+            // Элементы рисования
+            const brushSize = document.getElementById('brushSize');
+            const brushColor = document.getElementById('brushColor');
+            const brushPreview = document.getElementById('brushPreview');
+            const clearDrawingBtn = document.getElementById('clearDrawingBtn');
+            const shapeColor = document.getElementById('shapeColor');
+            const fillColor = document.getElementById('fillColor');
+            const shapeLineWidth = document.getElementById('shapeLineWidth');
+            const fillShape = document.getElementById('fillShape');
+            
+            // Элементы инструмента заливки
+            const fillToolColor = document.getElementById('fillToolColor');
+            const fillTolerance = document.getElementById('fillTolerance');
+            const fillMode = document.getElementById('fillMode');
+            const fillAreaBtn = document.getElementById('fillAreaBtn');
+            const toleranceValue = document.getElementById('toleranceValue');
+            
+            // Элементы текста для инструментов
+            const toolsTextInput = document.getElementById('toolsTextInput');
+            const toolsFontSize = document.getElementById('toolsFontSize');
+            const toolsFontFamily = document.getElementById('toolsFontFamily');
+            const toolsTextColor = document.getElementById('toolsTextColor');
+            const toolsStrokeColor = document.getElementById('toolsStrokeColor');
+            const toolsAddTextBtn = document.getElementById('toolsAddTextBtn');
+            
+            // Элементы для речевых бабблов
+            const bubbleText = document.getElementById('bubbleText');
+            const bubbleFontSize = document.getElementById('bubbleFontSize');
+            const bubbleColor = document.getElementById('bubbleColor');
+            const bubbleBorderColor = document.getElementById('bubbleBorderColor');
+            const bubbleBorderWidth = document.getElementById('bubbleBorderWidth');
+            const addBubbleBtn = document.getElementById('addBubbleBtn');
+            
+            // Элементы для стёрки
+            const eraserSize = document.getElementById('eraserSize');
+            const eraserPreview = document.getElementById('eraserPreview');
+            const clearAllBtn = document.getElementById('clearAllBtn');
+            
+            // Табы
+            const tabs = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+            
+            // Пресеты мемов
+            const memePresets = {
+                drake: { image: 'https://i.imgflip.com/30b1gx.jpg' },
+                distracted: { image: 'https://i.imgflip.com/1ur9b0.jpg' },
+                change: { image: 'https://i.imgflip.com/23ls.jpg' },
+                button: { image: 'https://i.imgflip.com/1g8my4.jpg' },
+                patrick: { image: 'https://i.imgflip.com/1otk96.jpg' },
+                spongebob: { image: 'https://i.imgflip.com/1bij.jpg' }
+            };
+            
+            // ====================
+            // Переменные состояния
+            // ====================
+            let scale = 1;
+            let offsetX = 0;
+            let offsetY = 0;
+            let isPanning = false;
+            let isSpacePressed = false;
+            let startPanX = 0;
+            let startPanY = 0;
+            let startOffsetX = 0;
+            let startOffsetY = 0;
+            
+            let currentImage = null;
+            let texts = [];
+            let drawings = [];
+            let bubbles = [];
+            let isDragging = false;
+            let dragTarget = null;
+            let dragOffsetX = 0;
+            let dragOffsetY = 0;
+            let currentPanels = 1;
+            let panelBorders = [];
+            
+            // Переменные для рисования
+            let isDrawing = false;
+            let lastX = 0;
+            let lastY = 0;
+            let currentTool = 'text';
+            let currentShape = null;
+            let currentBubbleType = 'speech';
+            let shapeStartX = 0;
+            let shapeStartY = 0;
+            let isErasing = false;
+            
+            // Переменные для предпросмотра фигур
+            let isDrawingShape = false;
+            let previewEndX = 0;
+            let previewEndY = 0;
+            
+            // Флаг для отслеживания фокуса в текстовых полях
+            let isTextInputFocused = false;
+            
+            // Переменная для хранения пикселей холста (для заливки)
+            let canvasImageData = null;
+            
+            // ====================
+            // Система истории (Undo/Redo)
+            // ====================
+            let history = {
+                stack: [],          // Стек состояний
+                currentIndex: -1,   // Индекс текущего состояния
+                maxSize: 20         // Максимальная глубина истории
+            };
+            
+            // Сохранение состояния в историю
+            function saveToHistory() {
+                // Создаем глубокую копию текущего состояния
+                const state = {
+                    image: currentImage ? currentImage.src : null,
+                    texts: JSON.parse(JSON.stringify(texts)),
+                    drawings: JSON.parse(JSON.stringify(drawings)),
+                    bubbles: JSON.parse(JSON.stringify(bubbles)),
+                    panels: currentPanels,
+                    panelBorders: JSON.parse(JSON.stringify(panelBorders)),
+                    canvasWidth: canvas.width,
+                    canvasHeight: canvas.height,
+                    timestamp: Date.now()
+                };
+                
+                // Если мы не в конце истории (были отмены), удаляем будущие состояния
+                if (history.currentIndex < history.stack.length - 1) {
+                    history.stack = history.stack.slice(0, history.currentIndex + 1);
+                }
+                
+                // Добавляем новое состояние
+                history.stack.push(state);
+                history.currentIndex = history.stack.length - 1;
+                
+                // Ограничиваем размер истории
+                if (history.stack.length > history.maxSize) {
+                    history.stack.shift();
+                    history.currentIndex = history.maxSize - 1;
+                }
+                
+                // Обновляем состояние кнопок
+                updateUndoRedoButtons();
+            }
+            
+            // Отмена действия (Undo)
+            function undo() {
+                if (history.currentIndex > 0) {
+                    history.currentIndex--;
+                    restoreState(history.stack[history.currentIndex]);
+                    updateUndoRedoButtons();
+                    statusBar.textContent = 'Действие отменено (Ctrl+Z)';
+                } else {
+                    statusBar.textContent = 'Нет действий для отмены';
+                }
+            }
+            
+            // Повторение действия (Redo)
+            function redo() {
+                if (history.currentIndex < history.stack.length - 1) {
+                    history.currentIndex++;
+                    restoreState(history.stack[history.currentIndex]);
+                    updateUndoRedoButtons();
+                    statusBar.textContent = 'Действие повторено (Ctrl+Y)';
+                } else {
+                    statusBar.textContent = 'Нет действий для повторения';
+                }
+            }
+            
+            // Восстановление состояния из истории
+            function restoreState(state) {
+                // Восстанавливаем изображение
+                if (state.image) {
+                    const img = new Image();
+                    img.onload = function() {
+                        currentImage = img;
+                        canvas.width = state.canvasWidth || 800;
+                        canvas.height = state.canvasHeight || 600;
+                        texts = JSON.parse(JSON.stringify(state.texts || []));
+                        drawings = JSON.parse(JSON.stringify(state.drawings || []));
+                        bubbles = JSON.parse(JSON.stringify(state.bubbles || []));
+                        currentPanels = state.panels || 1;
+                        panelBorders = JSON.parse(JSON.stringify(state.panelBorders || []));
+                        
+                        // Обновляем UI панелей
+                        updatePanelsUI();
+                        
+                        drawCanvas();
+                    };
+                    img.src = state.image;
+                } else {
+                    // Если изображения не было
+                    currentImage = null;
+                    canvas.width = state.canvasWidth || 800;
+                    canvas.height = state.canvasHeight || 600;
+                    texts = JSON.parse(JSON.stringify(state.texts || []));
+                    drawings = JSON.parse(JSON.stringify(state.drawings || []));
+                    bubbles = JSON.parse(JSON.stringify(state.bubbles || []));
+                    currentPanels = state.panels || 1;
+                    panelBorders = JSON.parse(JSON.stringify(state.panelBorders || []));
+                    
+                    // Обновляем UI панелей
+                    updatePanelsUI();
+                    
+                    drawCanvas();
+                }
+            }
+            
+            // Обновление состояния кнопок Undo/Redo
+            function updateUndoRedoButtons() {
+                const canUndo = history.currentIndex > 0;
+                const canRedo = history.currentIndex < history.stack.length - 1;
+                
+                undoBtn.disabled = !canUndo;
+                redoBtn.disabled = !canRedo;
+                
+                undoBtn.title = canUndo ? 'Отменить (Ctrl+Z)' : 'Нет действий для отмены';
+                redoBtn.title = canRedo ? 'Повторить (Ctrl+Y)' : 'Нет действий для повторения';
+            }
+            
+            // Обновление UI панелей
+            function updatePanelsUI() {
+                document.querySelectorAll('.comic-panel-item').forEach(item => {
+                    item.classList.remove('active');
+                    if (parseInt(item.getAttribute('data-panels')) === currentPanels) {
+                        item.classList.add('active');
+                    }
+                });
+                
+                if (document.getElementById('comicsTab').classList.contains('active')) {
+                    comicStatusBar.textContent = `Выбрано ${currentPanels} панелей`;
+                }
+            }
+            
+            // ====================
+            // Основные функции
+            // ====================
+            
+            // Инициализация канваса
+            function initializeCanvas() {
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                updateCanvasTransform();
+                
+                // Инициализируем историю с начальным состоянием
+                history = {
+                    stack: [],
+                    currentIndex: -1,
+                    maxSize: 20
+                };
+                
+                saveToHistory();
+                updateUndoRedoButtons();
+            }
+            
+            // Обновление трансформации канваса
+            function updateCanvasTransform() {
+                canvas.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+                zoomLevel.textContent = `${Math.round(scale * 100)}%`;
+            }
+            
+            // Получение координат мыши относительно канваса
+            function getMousePos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / scale;
+                const y = (e.clientY - rect.top) / scale;
+                return { x, y };
+            }
+            
+            // Отрисовка канваса с предпросмотром фигур
+            function drawCanvas() {
+                // Очистка холста
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Фон или изображение
+                if (currentImage) {
+                    ctx.drawImage(currentImage, 0, 0, canvas.width, canvas.height);
+                } else {
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+                
+                // Рисуем границы панелей комиксов
+                if (panelBorders.length > 0) {
+                    ctx.strokeStyle = panelBorderColor.value;
+                    ctx.lineWidth = parseInt(panelBorderWidth.value);
+                    
+                    panelBorders.forEach(panel => {
+                        ctx.strokeRect(panel.x, panel.y, panel.width, panel.height);
+                    });
+                }
+                
+                // Рисуем все рисунки
+                drawings.forEach(drawing => {
+                    if (drawing.type === 'brush') {
+                        ctx.beginPath();
+                        ctx.moveTo(drawing.points[0].x, drawing.points[0].y);
+                        
+                        for (let i = 1; i < drawing.points.length; i++) {
+                            ctx.lineTo(drawing.points[i].x, drawing.points[i].y);
+                        }
+                        
+                        ctx.strokeStyle = drawing.color;
+                        ctx.lineWidth = drawing.width;
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+                        ctx.stroke();
+                    } else if (drawing.type === 'shape') {
+                        drawShape(drawing);
+                    }
+                });
+                
+                // Рисуем все речевые бабблы
+                bubbles.forEach(bubble => {
+                    drawBubble(bubble);
+                });
+                
+                // Рисуем все тексты
+                texts.forEach(text => {
+                    ctx.font = `${text.fontSize}px ${text.fontFamily}`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    
+                    // Рисуем обводку
+                    ctx.strokeStyle = text.stroke;
+                    ctx.lineWidth = 4;
+                    ctx.strokeText(text.text, text.x, text.y);
+                    
+                    // Рисуем текст
+                    ctx.fillStyle = text.color;
+                    ctx.fillText(text.text, text.x, text.y);
+                });
+                
+                // Рисуем предпросмотр фигуры, если активен инструмент фигур
+                if (currentTool === 'shape' && isDrawingShape && currentShape) {
+                    drawShapePreview(shapeStartX, shapeStartY, previewEndX, previewEndY);
+                }
+            }
+            
+            // Отрисовка одной фигуры
+            function drawShape(drawing) {
+                ctx.strokeStyle = drawing.color;
+                ctx.fillStyle = drawing.fillColor || 'transparent';
+                ctx.lineWidth = drawing.lineWidth;
+                ctx.beginPath();
+                
+                if (drawing.shape === 'rectangle') {
+                    if (drawing.fill) {
+                        ctx.fillRect(drawing.x, drawing.y, drawing.width, drawing.height);
+                    }
+                    ctx.strokeRect(drawing.x, drawing.y, drawing.width, drawing.height);
+                } else if (drawing.shape === 'circle') {
+                    ctx.arc(drawing.x, drawing.y, drawing.radius, 0, Math.PI * 2);
+                    if (drawing.fill) {
+                        ctx.fill();
+                    }
+                    ctx.stroke();
+                } else if (drawing.shape === 'line') {
+                    ctx.moveTo(drawing.x1, drawing.y1);
+                    ctx.lineTo(drawing.x2, drawing.y2);
+                    ctx.stroke();
+                } else if (drawing.shape === 'triangle') {
+                    // Вершины треугольника
+                    const topX = drawing.x + drawing.width / 2;
+                    const topY = drawing.y;
+                    const rightX = drawing.x + drawing.width;
+                    const rightY = drawing.y + drawing.height;
+                    const leftX = drawing.x;
+                    const leftY = drawing.y + drawing.height;
+                    
+                    ctx.moveTo(topX, topY);
+                    ctx.lineTo(rightX, rightY);
+                    ctx.lineTo(leftX, leftY);
+                    ctx.closePath();
+                    
+                    if (drawing.fill) {
+                        ctx.fill();
+                    }
+                    ctx.stroke();
+                } else if (drawing.shape === 'arrow') {
+                    const headlen = 15;
+                    const angle = Math.atan2(drawing.y2 - drawing.y1, drawing.x2 - drawing.x1);
+                    
+                    // Линия стрелки
+                    ctx.moveTo(drawing.x1, drawing.y1);
+                    ctx.lineTo(drawing.x2, drawing.y2);
+                    ctx.stroke();
+                    
+                    // Наконечник стрелки
+                    ctx.beginPath();
+                    ctx.moveTo(drawing.x2, drawing.y2);
+                    ctx.lineTo(
+                        drawing.x2 - headlen * Math.cos(angle - Math.PI / 6),
+                        drawing.y2 - headlen * Math.sin(angle - Math.PI / 6)
+                    );
+                    ctx.moveTo(drawing.x2, drawing.y2);
+                    ctx.lineTo(
+                        drawing.x2 - headlen * Math.cos(angle + Math.PI / 6),
+                        drawing.y2 - headlen * Math.sin(angle + Math.PI / 6)
+                    );
+                    ctx.stroke();
+                } else if (drawing.shape === 'star') {
+                    const spikes = 5;
+                    const outerRadius = drawing.radius;
+                    const innerRadius = outerRadius / 2;
+                    let rot = Math.PI / 2 * 3;
+                    
+                    ctx.moveTo(drawing.x, drawing.y - outerRadius);
+                    
+                    for (let i = 0; i < spikes; i++) {
+                        const pointX = drawing.x + Math.cos(rot) * outerRadius;
+                        const pointY = drawing.y + Math.sin(rot) * outerRadius;
+                        ctx.lineTo(pointX, pointY);
+                        rot += Math.PI / spikes;
+                        
+                        const innerX = drawing.x + Math.cos(rot) * innerRadius;
+                        const innerY = drawing.y + Math.sin(rot) * innerRadius;
+                        ctx.lineTo(innerX, innerY);
+                        rot += Math.PI / spikes;
+                    }
+                    
+                    ctx.lineTo(drawing.x, drawing.y - outerRadius);
+                    ctx.closePath();
+                    
+                    if (drawing.fill) {
+                        ctx.fill();
+                    }
+                    ctx.stroke();
+                } else if (drawing.shape === 'oval') {
+                    // Рисуем овал (эллипс)
+                    const centerX = drawing.x + drawing.width / 2;
+                    const centerY = drawing.y + drawing.height / 2;
+                    const radiusX = drawing.width / 2;
+                    const radiusY = drawing.height / 2;
+                    
+                    // Используем метод эллипса, если он поддерживается
+                    if (ctx.ellipse) {
+                        ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+                        if (drawing.fill) {
+                            ctx.fill();
+                        }
+                        ctx.stroke();
+                    } else {
+                        // Фолбэк для старых браузеров: рисуем эллипс как множество дуг
+                        ctx.save();
+                        ctx.translate(centerX, centerY);
+                        ctx.scale(radiusX, radiusY);
+                        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                        ctx.restore();
+                        if (drawing.fill) {
+                            ctx.fill();
+                        }
+                        ctx.stroke();
+                    }
+                }
+            }
+            
+            // Отрисовка предпросмотра фигуры
+            function drawShapePreview(startX, startY, endX, endY) {
+                ctx.strokeStyle = shapeColor.value;
+                ctx.fillStyle = fillShape.checked ? fillColor.value : 'transparent';
+                ctx.lineWidth = parseInt(shapeLineWidth.value);
+                ctx.setLineDash([5, 5]); // Пунктирная линия для предпросмотра
+                ctx.beginPath();
+                
+                if (currentShape === 'rectangle') {
+                    const x = Math.min(startX, endX);
+                    const y = Math.min(startY, endY);
+                    const width = Math.abs(endX - startX);
+                    const height = Math.abs(endY - startY);
+                    
+                    if (fillShape.checked) {
+                        ctx.fillRect(x, y, width, height);
+                    }
+                    ctx.rect(x, y, width, height);
+                } else if (currentShape === 'circle') {
+                    const centerX = (startX + endX) / 2;
+                    const centerY = (startY + endY) / 2;
+                    const radiusX = Math.abs(endX - startX) / 2;
+                    const radiusY = Math.abs(endY - startY) / 2;
+                    const radius = Math.min(radiusX, radiusY);
+                    
+                    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                    if (fillShape.checked) {
+                        ctx.fill();
+                    }
+                } else if (currentShape === 'line') {
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(endX, endY);
+                } else if (currentShape === 'triangle') {
+                    const x = Math.min(startX, endX);
+                    const y = Math.min(startY, endY);
+                    const width = Math.abs(endX - startX);
+                    const height = Math.abs(endY - startY);
+                    
+                    const topX = x + width / 2;
+                    const topY = y;
+                    const rightX = x + width;
+                    const rightY = y + height;
+                    const leftX = x;
+                    const leftY = y + height;
+                    
+                    ctx.moveTo(topX, topY);
+                    ctx.lineTo(rightX, rightY);
+                    ctx.lineTo(leftX, leftY);
+                    ctx.closePath();
+                    
+                    if (fillShape.checked) {
+                        ctx.fill();
+                    }
+                } else if (currentShape === 'arrow') {
+                    const headlen = 15;
+                    const angle = Math.atan2(endY - startY, endX - startX);
+                    
+                    // Линия стрелки
+                    ctx.moveTo(startX, startY);
+                    ctx.lineTo(endX, endY);
+                    
+                    // Наконечник стрелки
+                    ctx.moveTo(endX, endY);
+                    ctx.lineTo(
+                        endX - headlen * Math.cos(angle - Math.PI / 6),
+                        endY - headlen * Math.sin(angle - Math.PI / 6)
+                    );
+                    ctx.moveTo(endX, endY);
+                    ctx.lineTo(
+                        endX - headlen * Math.cos(angle + Math.PI / 6),
+                        endY - headlen * Math.sin(angle + Math.PI / 6)
+                    );
+                } else if (currentShape === 'star') {
+                    const centerX = (startX + endX) / 2;
+                    const centerY = (startY + endY) / 2;
+                    const radius = Math.sqrt(
+                        Math.pow(endX - startX, 2) + 
+                        Math.pow(endY - startY, 2)
+                    ) / 2;
+                    
+                    const spikes = 5;
+                    const outerRadius = radius;
+                    const innerRadius = outerRadius / 2;
+                    let rot = Math.PI / 2 * 3;
+                    
+                    ctx.moveTo(centerX, centerY - outerRadius);
+                    
+                    for (let i = 0; i < spikes; i++) {
+                        const pointX = centerX + Math.cos(rot) * outerRadius;
+                        const pointY = centerY + Math.sin(rot) * outerRadius;
+                        ctx.lineTo(pointX, pointY);
+                        rot += Math.PI / spikes;
+                        
+                        const innerX = centerX + Math.cos(rot) * innerRadius;
+                        const innerY = centerY + Math.sin(rot) * innerRadius;
+                        ctx.lineTo(innerX, innerY);
+                        rot += Math.PI / spikes;
+                    }
+                    
+                    ctx.lineTo(centerX, centerY - outerRadius);
+                    ctx.closePath();
+                    
+                    if (fillShape.checked) {
+                        ctx.fill();
+                    }
+                } else if (currentShape === 'oval') {
+                    // Предпросмотр овала (эллипса)
+                    const centerX = (startX + endX) / 2;
+                    const centerY = (startY + endY) / 2;
+                    const radiusX = Math.abs(endX - startX) / 2;
+                    const radiusY = Math.abs(endY - startY) / 2;
+                    
+                    if (ctx.ellipse) {
+                        ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, Math.PI * 2);
+                        if (fillShape.checked) {
+                            ctx.fill();
+                        }
+                    } else {
+                        // Фолбэк для старых браузеров
+                        ctx.save();
+                        ctx.translate(centerX, centerY);
+                        ctx.scale(radiusX, radiusY);
+                        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                        ctx.restore();
+                        if (fillShape.checked) {
+                            ctx.fill();
+                        }
+                    }
+                }
+                
+                ctx.stroke();
+                ctx.setLineDash([]); // Сбрасываем пунктир
+            }
+            
+            // Функция для рисования речевого баббла
+            function drawBubble(bubble) {
+                const { x, y, width, height, type, text, fontSize, color, borderColor, borderWidth } = bubble;
+                
+                // Рисуем основную форму баббла
+                ctx.fillStyle = color;
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = borderWidth;
+                
+                if (type === 'speech') {
+                    ctx.beginPath();
+                    ctx.ellipse(x + width/2, y + height/2, width/2, height/2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    // Хвостик баббла
+                    ctx.beginPath();
+                    ctx.moveTo(x + width/2, y + height);
+                    ctx.lineTo(x + width/2 + 20, y + height + 20);
+                    ctx.lineTo(x + width/2 - 20, y + height + 20);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (type === 'thought') {
+                    ctx.beginPath();
+                    ctx.ellipse(x + width/2, y + height/2, width/2, height/2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    // Рисуем кружки для мыслительного баббла
+                    ctx.beginPath();
+                    ctx.arc(x + width/2 + 15, y + height + 10, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.arc(x + width/2 + 30, y + height + 20, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.arc(x + width/2 + 40, y + height + 30, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (type === 'shout') {
+                    ctx.beginPath();
+                    ctx.moveTo(x + width/2, y);
+                    ctx.lineTo(x + width, y + height/3);
+                    ctx.lineTo(x + width, y + height*2/3);
+                    ctx.lineTo(x + width/2, y + height);
+                    ctx.lineTo(x, y + height*2/3);
+                    ctx.lineTo(x, y + height/3);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                
+                // Рисуем текст внутри баббла
+                if (text) {
+                    ctx.font = `${fontSize}px Arial`;
+                    ctx.fillStyle = '#000000';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    
+                    // Разбиваем текст на строки, если он слишком длинный
+                    const words = text.split(' ');
+                    let line = '';
+                    const lines = [];
+                    const maxWidth = width * 0.8;
+                    
+                    for (let i = 0; i < words.length; i++) {
+                        const testLine = line + words[i] + ' ';
+                        const metrics = ctx.measureText(testLine);
+                        const testWidth = metrics.width;
+                        
+                        if (testWidth > maxWidth && i > 0) {
+                            lines.push(line);
+                            line = words[i] + ' ';
+                        } else {
+                            line = testLine;
+                        }
+                    }
+                    lines.push(line);
+                    
+                    // Рисуем каждую строку
+                    const lineHeight = fontSize * 1.2;
+                    const startY = y + height/2 - (lines.length - 1) * lineHeight / 2;
+                    
+                    lines.forEach((line, index) => {
+                        ctx.fillText(line.trim(), x + width/2, startY + index * lineHeight);
+                    });
+                }
+            }
+            
+            // Загрузка изображения
+            function loadImage(url) {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = function() {
+                    currentImage = img;
+                    
+                    // Сохраняем пропорции изображения
+                    const maxWidth = 800;
+                    const maxHeight = 600;
+                    let width = img.width;
+                    let height = img.height;
+                    
+                    if (width > maxWidth) {
+                        height = (maxWidth / width) * height;
+                        width = maxWidth;
+                    }
+                    
+                    if (height > maxHeight) {
+                        width = (maxHeight / height) * width;
+                        height = maxHeight;
+                    }
+                    
+                    canvas.width = width;
+                    canvas.height = height;
+                    
+                    updateComicLayout();
+                    saveToHistory();
+                    drawCanvas();
+                    statusBar.textContent = 'Изображение загружено';
+                };
+                img.onerror = function() {
+                    statusBar.textContent = 'Ошибка загрузки изображения';
+                };
+                img.src = url;
+            }
+            
+            // Обновление макета комикса
+            function updateComicLayout() {
+                panelBorders = [];
+                
+                if (currentPanels === 1) {
+                    comicStatusBar.textContent = 'Выбрана 1 панель';
+                    return;
+                }
+                
+                const width = canvas.width;
+                const height = canvas.height;
+                
+                if (currentPanels === 2) {
+                    const panelHeight = height / 2;
+                    for (let i = 0; i < 2; i++) {
+                        panelBorders.push({
+                            x: 0,
+                            y: i * panelHeight,
+                            width: width,
+                            height: panelHeight
+                        });
+                    }
+                    comicStatusBar.textContent = 'Выбрано 2 панели (вертикально)';
+                } else if (currentPanels === 3) {
+                    const panelHeight = height / 3;
+                    for (let i = 0; i < 3; i++) {
+                        panelBorders.push({
+                            x: 0,
+                            y: i * panelHeight,
+                            width: width,
+                            height: panelHeight
+                        });
+                    }
+                    comicStatusBar.textContent = 'Выбрано 3 панели (вертикально)';
+                } else if (currentPanels === 4) {
+                    const panelWidth = width / 2;
+                    const panelHeight = height / 2;
+                    for (let row = 0; row < 2; row++) {
+                        for (let col = 0; col < 2; col++) {
+                            panelBorders.push({
+                                x: col * panelWidth,
+                                y: row * panelHeight,
+                                width: panelWidth,
+                                height: panelHeight
+                            });
+                        }
+                    }
+                    comicStatusBar.textContent = 'Выбрано 4 панели (2x2)';
+                } else if (currentPanels === 6) {
+                    const panelWidth = width / 2;
+                    const panelHeight = height / 3;
+                    for (let row = 0; row < 3; row++) {
+                        for (let col = 0; col < 2; col++) {
+                            panelBorders.push({
+                                x: col * panelWidth,
+                                y: row * panelHeight,
+                                width: panelWidth,
+                                height: panelHeight
+                            });
+                        }
+                    }
+                    comicStatusBar.textContent = 'Выбрано 6 панелей (2x3)';
+                } else if (currentPanels === 9) {
+                    const panelWidth = width / 3;
+                    const panelHeight = height / 3;
+                    for (let row = 0; row < 3; row++) {
+                        for (let col = 0; col < 3; col++) {
+                            panelBorders.push({
+                                x: col * panelWidth,
+                                y: row * panelHeight,
+                                width: panelWidth,
+                                height: panelHeight
+                            });
+                        }
+                    }
+                    comicStatusBar.textContent = 'Выбрано 9 панелей (3x3)';
+                }
+                
+                drawCanvas();
+            }
+            
+            // Добавление текста
+            function addText() {
+                const text = textInput.value.trim();
+                if (!text) {
+                    statusBar.textContent = 'Введите текст для добавления';
+                    return;
+                }
+                
+                texts.push({
+                    text: text,
+                    x: canvas.width / 2,
+                    y: canvas.height / 2,
+                    fontSize: parseInt(fontSize.value),
+                    fontFamily: fontFamily.value,
+                    color: textColor.value,
+                    stroke: strokeColor.value
+                });
+                
+                textInput.value = '';
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Текст добавлен';
+            }
+            
+            // Добавление текста из инструментов
+            function addTextFromTools() {
+                const text = toolsTextInput.value.trim();
+                if (!text) {
+                    statusBar.textContent = 'Введите текст для добавления';
+                    return;
+                }
+                
+                texts.push({
+                    text: text,
+                    x: canvas.width / 2,
+                    y: canvas.height / 2,
+                    fontSize: parseInt(toolsFontSize.value),
+                    fontFamily: toolsFontFamily.value,
+                    color: toolsTextColor.value,
+                    stroke: toolsStrokeColor.value
+                });
+                
+                toolsTextInput.value = '';
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Текст добавлен из инструментов';
+            }
+            
+            // Добавление текста по клику
+            function addTextAtPosition(x, y) {
+                const text = textInput.value.trim() || toolsTextInput.value.trim() || 'Ваш текст';
+                const fontSizeValue = currentTool === 'text' ? parseInt(toolsFontSize.value) : parseInt(fontSize.value);
+                const fontFamilyValue = currentTool === 'text' ? toolsFontFamily.value : fontFamily.value;
+                const textColorValue = currentTool === 'text' ? toolsTextColor.value : textColor.value;
+                const strokeColorValue = currentTool === 'text' ? toolsStrokeColor.value : strokeColor.value;
+                
+                texts.push({
+                    text: text,
+                    x: x,
+                    y: y,
+                    fontSize: fontSizeValue,
+                    fontFamily: fontFamilyValue,
+                    color: textColorValue,
+                    stroke: strokeColorValue
+                });
+                
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Текст добавлен';
+            }
+            
+            // Добавление речевого баббла
+            function addBubble() {
+                const text = bubbleText.value.trim();
+                if (!text) {
+                    toolsStatusBar.textContent = 'Введите текст для баббла';
+                    return;
+                }
+                
+                const bubble = {
+                    x: canvas.width / 4,
+                    y: canvas.height / 4,
+                    width: 200,
+                    height: 100,
+                    type: currentBubbleType,
+                    text: text,
+                    fontSize: parseInt(bubbleFontSize.value),
+                    color: bubbleColor.value,
+                    borderColor: bubbleBorderColor.value,
+                    borderWidth: parseInt(bubbleBorderWidth.value)
+                };
+                
+                bubbles.push(bubble);
+                bubbleText.value = '';
+                saveToHistory();
+                drawCanvas();
+                toolsStatusBar.textContent = 'Баббл добавлен';
+            }
+            
+            // Функция для стирания элементов
+            function eraseAtPosition(x, y, radius) {
+                let erased = false;
+                
+                // Стираем тексты
+                for (let i = texts.length - 1; i >= 0; i--) {
+                    const text = texts[i];
+                    ctx.font = `${text.fontSize}px ${text.fontFamily}`;
+                    const metrics = ctx.measureText(text.text);
+                    const textWidth = metrics.width;
+                    const textHeight = text.fontSize;
+                    
+                    if (x >= text.x - textWidth/2 - radius && x <= text.x + textWidth/2 + radius &&
+                        y >= text.y - textHeight/2 - radius && y <= text.y + textHeight/2 + radius) {
+                        
+                        texts.splice(i, 1);
+                        erased = true;
+                    }
+                }
+                
+                // Стираем бабблы
+                for (let i = bubbles.length - 1; i >= 0; i--) {
+                    const bubble = bubbles[i];
+                    if (x >= bubble.x - radius && x <= bubble.x + bubble.width + radius &&
+                        y >= bubble.y - radius && y <= bubble.y + bubble.height + radius) {
+                        
+                        bubbles.splice(i, 1);
+                        erased = true;
+                    }
+                }
+                
+                // Стираем рисунки
+                for (let i = drawings.length - 1; i >= 0; i--) {
+                    const drawing = drawings[i];
+                    if (drawing.type === 'brush') {
+                        for (let j = 0; j < drawing.points.length; j++) {
+                            const point = drawing.points[j];
+                            const distance = Math.sqrt(Math.pow(point.x - x, 2) + Math.pow(point.y - y, 2));
+                            
+                            if (distance <= radius) {
+                                drawings.splice(i, 1);
+                                erased = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                
+                if (erased) {
+                    drawCanvas();
+                }
+            }
+            
+            // Обновление предпросмотра кисти
+            function updateBrushPreview() {
+                brushPreview.style.height = `${brushSize.value}px`;
+                brushPreview.style.backgroundColor = brushColor.value;
+            }
+            
+            // Обновление предпросмотра стёрки
+            function updateEraserPreview() {
+                eraserPreview.style.height = `${eraserSize.value}px`;
+                eraserPreview.style.backgroundColor = '#ff5555';
+            }
+            
+            // Переключение инструментов
+            function setActiveTool(tool) {
+                currentTool = tool;
+                
+                // Обновляем активные кнопки
+                textTool.classList.remove('active');
+                brushTool.classList.remove('active');
+                shapeTool.classList.remove('active');
+                fillTool.classList.remove('active');
+                bubbleTool.classList.remove('active');
+                eraserTool.classList.remove('active');
+                
+                // Скрываем все панели управления
+                drawingControls.style.display = 'none';
+                shapeControls.style.display = 'none';
+                textControls.style.display = 'none';
+                fillControls.style.display = 'none';
+                bubbleControls.style.display = 'none';
+                eraserControls.style.display = 'none';
+                
+                // Показываем нужную панель управления
+                if (tool === 'text') {
+                    textTool.classList.add('active');
+                    canvas.style.cursor = 'text';
+                    textControls.style.display = 'block';
+                    toolsStatusBar.textContent = 'Выбран инструмент: Текст';
+                } else if (tool === 'brush') {
+                    brushTool.classList.add('active');
+                    drawingControls.style.display = 'block';
+                    canvas.style.cursor = 'crosshair';
+                    toolsStatusBar.textContent = 'Выбран инструмент: Кисть';
+                } else if (tool === 'shape') {
+                    shapeTool.classList.add('active');
+                    shapeControls.style.display = 'block';
+                    canvas.style.cursor = 'crosshair';
+                    toolsStatusBar.textContent = 'Выбран инструмент: Фигуры';
+                } else if (tool === 'fill') {
+                    fillTool.classList.add('active');
+                    fillControls.style.display = 'block';
+                    canvas.style.cursor = 'crosshair';
+                    toolsStatusBar.textContent = 'Выбран инструмент: Заливка';
+                } else if (tool === 'bubble') {
+                    bubbleTool.classList.add('active');
+                    bubbleControls.style.display = 'block';
+                    canvas.style.cursor = 'crosshair';
+                    toolsStatusBar.textContent = 'Выбран инструмент: Речевые бабблы';
+                } else if (tool === 'eraser') {
+                    eraserTool.classList.add('active');
+                    eraserControls.style.display = 'block';
+                    canvas.style.cursor = 'crosshair';
+                    toolsStatusBar.textContent = 'Выбран инструмент: Стёрка';
+                }
+            }
+            
+            // ====================
+            // Функции заливки
+            // ====================
+            
+            // Заливка области (алгоритм Flood Fill)
+            function floodFill(startX, startY, fillColor, tolerance = 10) {
+                // Получаем данные изображения с канваса
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+                const width = canvas.width;
+                const height = canvas.height;
+                
+                // Преобразуем координаты в целые числа
+                const x = Math.floor(startX);
+                const y = Math.floor(startY);
+                
+                // Проверяем, находятся ли координаты в пределах холста
+                if (x < 0 || x >= width || y < 0 || y >= height) {
+                    return;
+                }
+                
+                // Получаем цвет пикселя в начальной точке
+                const startIndex = (y * width + x) * 4;
+                const startColor = {
+                    r: data[startIndex],
+                    g: data[startIndex + 1],
+                    b: data[startIndex + 2],
+                    a: data[startIndex + 3]
+                };
+                
+                // Преобразуем цвет заливки в объект
+                const fillColorObj = hexToRgb(fillColor);
+                if (!fillColorObj) {
+                    console.error("Некорректный цвет заливки");
+                    return;
+                }
+                
+                // Создаем стек для алгоритма заливки
+                const stack = [[x, y]];
+                const visited = new Set();
+                
+                // Функция для проверки похожести цветов с учетом допуска
+                function colorsAreSimilar(color1, color2, tolerance) {
+                    const dr = Math.abs(color1.r - color2.r);
+                    const dg = Math.abs(color1.g - color2.g);
+                    const db = Math.abs(color1.b - color2.b);
+                    const da = Math.abs(color1.a - color2.a);
+                    
+                    return dr <= tolerance && dg <= tolerance && db <= tolerance && da <= tolerance;
+                }
+                
+                // Функция для получения индекса пикселя в массиве данных
+                function getPixelIndex(x, y) {
+                    return (y * width + x) * 4;
+                }
+                
+                // Алгоритм заливки
+                while (stack.length > 0) {
+                    const [currentX, currentY] = stack.pop();
+                    const pixelIndex = getPixelIndex(currentX, currentY);
+                    
+                    // Пропускаем, если пиксель уже посещен
+                    if (visited.has(pixelIndex)) {
+                        continue;
+                    }
+                    
+                    // Получаем цвет текущего пикселя
+                    const currentColor = {
+                        r: data[pixelIndex],
+                        g: data[pixelIndex + 1],
+                        b: data[pixelIndex + 2],
+                        a: data[pixelIndex + 3]
+                    };
+                    
+                    // Проверяем, похож ли цвет текущего пикселя на начальный цвет
+                    if (colorsAreSimilar(currentColor, startColor, tolerance)) {
+                        // Заливаем пиксель
+                        data[pixelIndex] = fillColorObj.r;
+                        data[pixelIndex + 1] = fillColorObj.g;
+                        data[pixelIndex + 2] = fillColorObj.b;
+                        data[pixelIndex + 3] = 255; // Полная непрозрачность
+                        
+                        visited.add(pixelIndex);
+                        
+                        // Добавляем соседние пиксели в стек
+                        if (currentX > 0) stack.push([currentX - 1, currentY]);
+                        if (currentX < width - 1) stack.push([currentX + 1, currentY]);
+                        if (currentY > 0) stack.push([currentX, currentY - 1]);
+                        if (currentY < height - 1) stack.push([currentX, currentY + 1]);
+                    }
+                }
+                
+                // Обновляем изображение на канвасе
+                ctx.putImageData(imageData, 0, 0);
+            }
+            
+            // Преобразование hex цвета в RGB
+            function hexToRgb(hex) {
+                // Убираем # если есть
+                hex = hex.replace(/^#/, '');
+                
+                // Для короткой записи (например, #fff)
+                if (hex.length === 3) {
+                    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+                }
+                
+                // Проверяем длину
+                if (hex.length !== 6) {
+                    return null;
+                }
+                
+                // Преобразуем
+                const r = parseInt(hex.substring(0, 2), 16);
+                const g = parseInt(hex.substring(2, 4), 16);
+                const b = parseInt(hex.substring(4, 6), 16);
+                
+                return { r, g, b };
+            }
+            
+            // Заливка всей области холста
+            function fillEntireCanvas(fillColor) {
+                // Сохраняем текущее состояние
+                const currentFillStyle = ctx.fillStyle;
+                
+                // Устанавливаем цвет заливки
+                ctx.fillStyle = fillColor;
+                
+                // Заливаем весь холст
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Восстанавливаем состояние
+                ctx.fillStyle = currentFillStyle;
+            }
+            
+            // ====================
+            // Обработчики событий
+            // ====================
+            
+            // Обработчики мыши для канваса
+            canvas.addEventListener('mousedown', function(e) {
+                const mousePos = getMousePos(e);
+                const x = mousePos.x;
+                const y = mousePos.y;
+                
+                if (isSpacePressed && !isTextInputFocused) {
+                    isPanning = true;
+                    startPanX = e.clientX;
+                    startPanY = e.clientY;
+                    startOffsetX = offsetX;
+                    startOffsetY = offsetY;
+                    canvasContainer.classList.add('panning');
+                    return;
+                }
+                
+                if (currentTool === 'text') {
+                    let clickedOnText = false;
+                    
+                    for (let i = texts.length - 1; i >= 0; i--) {
+                        const text = texts[i];
+                        ctx.font = `${text.fontSize}px ${text.fontFamily}`;
+                        const metrics = ctx.measureText(text.text);
+                        const textWidth = metrics.width;
+                        const textHeight = text.fontSize;
+                        
+                        if (x >= text.x - textWidth/2 && x <= text.x + textWidth/2 &&
+                            y >= text.y - textHeight/2 && y <= text.y + textHeight/2) {
+                            
+                            isDragging = true;
+                            dragTarget = text;
+                            dragOffsetX = x - text.x;
+                            dragOffsetY = y - text.y;
+                            statusBar.textContent = 'Перетаскивание текста';
+                            clickedOnText = true;
+                            break;
+                        }
+                    }
+                    
+                    if (!clickedOnText) {
+                        for (let i = bubbles.length - 1; i >= 0; i--) {
+                            const bubble = bubbles[i];
+                            if (x >= bubble.x && x <= bubble.x + bubble.width &&
+                                y >= bubble.y && y <= bubble.y + bubble.height) {
+                                
+                                isDragging = true;
+                                dragTarget = bubble;
+                                dragOffsetX = x - bubble.x;
+                                dragOffsetY = y - bubble.y;
+                                statusBar.textContent = 'Перетаскивание баббла';
+                                clickedOnText = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    if (!clickedOnText) {
+                        addTextAtPosition(x, y);
+                    }
+                } else if (currentTool === 'brush') {
+                    isDrawing = true;
+                    lastX = x;
+                    lastY = y;
+                    
+                    drawings.push({
+                        type: 'brush',
+                        points: [{x: lastX, y: lastY}],
+                        color: brushColor.value,
+                        width: parseInt(brushSize.value)
+                    });
+                    
+                    statusBar.textContent = 'Рисование...';
+                } else if (currentTool === 'shape' && currentShape) {
+                    shapeStartX = x;
+                    shapeStartY = y;
+                    isDrawingShape = true;
+                    previewEndX = x;
+                    previewEndY = y;
+                    statusBar.textContent = 'Рисование фигуры...';
+                } else if (currentTool === 'fill') {
+                    // Применяем заливку в точке клика
+                    const tolerance = parseInt(fillTolerance.value);
+                    const fillColor = fillToolColor.value;
+                    
+                    if (fillMode.value === 'contiguous') {
+                        // Заливка смежной области
+                        floodFill(x, y, fillColor, tolerance);
+                        statusBar.textContent = 'Область залита';
+                    } else {
+                        // Заливка всего холста
+                        fillEntireCanvas(fillColor);
+                        statusBar.textContent = 'Весь холст залит';
+                    }
+                    
+                    saveToHistory();
+                } else if (currentTool === 'bubble') {
+                    let clickedOnBubble = false;
+                    for (let i = bubbles.length - 1; i >= 0; i--) {
+                        const bubble = bubbles[i];
+                        if (x >= bubble.x && x <= bubble.x + bubble.width &&
+                            y >= bubble.y && y <= bubble.y + bubble.height) {
+                            
+                            isDragging = true;
+                            dragTarget = bubble;
+                            dragOffsetX = x - bubble.x;
+                            dragOffsetY = y - bubble.y;
+                            statusBar.textContent = 'Перетаскивание баббла';
+                            clickedOnBubble = true;
+                            break;
+                        }
+                    }
+                    
+                    if (!clickedOnBubble) {
+                        const text = bubbleText.value.trim() || 'Текст баббла';
+                        const bubble = {
+                            x: x,
+                            y: y,
+                            width: 200,
+                            height: 100,
+                            type: currentBubbleType,
+                            text: text,
+                            fontSize: parseInt(bubbleFontSize.value),
+                            color: bubbleColor.value,
+                            borderColor: bubbleBorderColor.value,
+                            borderWidth: parseInt(bubbleBorderWidth.value)
+                        };
+                        
+                        bubbles.push(bubble);
+                        saveToHistory();
+                        drawCanvas();
+                        statusBar.textContent = 'Баббл добавлен';
+                    }
+                } else if (currentTool === 'eraser') {
+                    isErasing = true;
+                    lastX = x;
+                    lastY = y;
+                    
+                    drawings.push({
+                        type: 'eraser',
+                        points: [{x: lastX, y: lastY}],
+                        width: parseInt(eraserSize.value)
+                    });
+                    
+                    eraseAtPosition(x, y, parseInt(eraserSize.value));
+                    statusBar.textContent = 'Стирание...';
+                }
+            });
+            
+            canvas.addEventListener('mousemove', function(e) {
+                const mousePos = getMousePos(e);
+                const x = mousePos.x;
+                const y = mousePos.y;
+                
+                if (isPanning) {
+                    const dx = e.clientX - startPanX;
+                    const dy = e.clientY - startPanY;
+                    offsetX = startOffsetX + dx;
+                    offsetY = startOffsetY + dy;
+                    updateCanvasTransform();
+                    return;
+                }
+                
+                if (currentTool === 'text' && isDragging && dragTarget) {
+                    dragTarget.x = x - dragOffsetX;
+                    dragTarget.y = y - dragOffsetY;
+                    drawCanvas();
+                } else if (currentTool === 'brush' && isDrawing) {
+                    if (drawings.length > 0) {
+                        const currentDrawing = drawings[drawings.length - 1];
+                        if (currentDrawing.type === 'brush') {
+                            currentDrawing.points.push({x: x, y: y});
+                            drawCanvas();
+                        }
+                    }
+                    
+                    lastX = x;
+                    lastY = y;
+                } else if (currentTool === 'shape' && isDrawingShape) {
+                    previewEndX = x;
+                    previewEndY = y;
+                    drawCanvas(); // Перерисовываем с предпросмотром
+                } else if (currentTool === 'bubble' && isDragging && dragTarget) {
+                    dragTarget.x = x - dragOffsetX;
+                    dragTarget.y = y - dragOffsetY;
+                    drawCanvas();
+                } else if (currentTool === 'eraser' && isErasing) {
+                    if (drawings.length > 0) {
+                        const currentDrawing = drawings[drawings.length - 1];
+                        if (currentDrawing.type === 'eraser') {
+                            currentDrawing.points.push({x: x, y: y});
+                            eraseAtPosition(x, y, parseInt(eraserSize.value));
+                        }
+                    }
+                    
+                    lastX = x;
+                    lastY = y;
+                }
+            });
+            
+            canvas.addEventListener('mouseup', function(e) {
+                if (isPanning) {
+                    isPanning = false;
+                    canvasContainer.classList.remove('panning');
+                    return;
+                }
+                
+                if (currentTool === 'text') {
+                    if (isDragging) {
+                        saveToHistory();
+                        statusBar.textContent = 'Текст перемещен';
+                    }
+                    isDragging = false;
+                    dragTarget = null;
+                } else if (currentTool === 'brush') {
+                    isDrawing = false;
+                    saveToHistory();
+                    statusBar.textContent = 'Рисование завершено';
+                } else if (currentTool === 'shape' && currentShape && isDrawingShape) {
+                    const mousePos = getMousePos(e);
+                    const endX = mousePos.x;
+                    const endY = mousePos.y;
+                    
+                    // Все фигуры рисуются от начальной точки к конечной
+                    if (currentShape === 'rectangle') {
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'rectangle',
+                            x: Math.min(shapeStartX, endX),
+                            y: Math.min(shapeStartY, endY),
+                            width: Math.abs(endX - shapeStartX),
+                            height: Math.abs(endY - shapeStartY),
+                            color: shapeColor.value,
+                            fillColor: fillShape.checked ? fillColor.value : null,
+                            fill: fillShape.checked,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    } else if (currentShape === 'circle') {
+                        // Круг рисуется внутри ограничивающего прямоугольника
+                        const centerX = (shapeStartX + endX) / 2;
+                        const centerY = (shapeStartY + endY) / 2;
+                        const radiusX = Math.abs(endX - shapeStartX) / 2;
+                        const radiusY = Math.abs(endY - shapeStartY) / 2;
+                        const radius = Math.min(radiusX, radiusY); // Для идеального круга
+                        
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'circle',
+                            x: centerX,
+                            y: centerY,
+                            radius: radius,
+                            color: shapeColor.value,
+                            fillColor: fillShape.checked ? fillColor.value : null,
+                            fill: fillShape.checked,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    } else if (currentShape === 'line') {
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'line',
+                            x1: shapeStartX,
+                            y1: shapeStartY,
+                            x2: endX,
+                            y2: endY,
+                            color: shapeColor.value,
+                            fill: false,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    } else if (currentShape === 'triangle') {
+                        // Треугольник рисуется от начальной точки к конечной
+                        const x = Math.min(shapeStartX, endX);
+                        const y = Math.min(shapeStartY, endY);
+                        const width = Math.abs(endX - shapeStartX);
+                        const height = Math.abs(endY - shapeStartY);
+                        
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'triangle',
+                            x: x,
+                            y: y,
+                            width: width,
+                            height: height,
+                            color: shapeColor.value,
+                            fillColor: fillShape.checked ? fillColor.value : null,
+                            fill: fillShape.checked,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    } else if (currentShape === 'arrow') {
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'arrow',
+                            x1: shapeStartX,
+                            y1: shapeStartY,
+                            x2: endX,
+                            y2: endY,
+                            color: shapeColor.value,
+                            fill: false,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    } else if (currentShape === 'star') {
+                        // Звезда рисуется от центра начальной точки к конечной
+                        const centerX = (shapeStartX + endX) / 2;
+                        const centerY = (shapeStartY + endY) / 2;
+                        const radius = Math.sqrt(
+                            Math.pow(endX - shapeStartX, 2) + 
+                            Math.pow(endY - shapeStartY, 2)
+                        ) / 2;
+                        
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'star',
+                            x: centerX,
+                            y: centerY,
+                            radius: radius,
+                            color: shapeColor.value,
+                            fillColor: fillShape.checked ? fillColor.value : null,
+                            fill: fillShape.checked,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    } else if (currentShape === 'oval') {
+                        // Овал рисуется от начальной точки к конечной
+                        const x = Math.min(shapeStartX, endX);
+                        const y = Math.min(shapeStartY, endY);
+                        const width = Math.abs(endX - shapeStartX);
+                        const height = Math.abs(endY - shapeStartY);
+                        
+                        drawings.push({
+                            type: 'shape',
+                            shape: 'oval',
+                            x: x,
+                            y: y,
+                            width: width,
+                            height: height,
+                            color: shapeColor.value,
+                            fillColor: fillShape.checked ? fillColor.value : null,
+                            fill: fillShape.checked,
+                            lineWidth: parseInt(shapeLineWidth.value)
+                        });
+                    }
+                    
+                    isDrawingShape = false;
+                    saveToHistory();
+                    drawCanvas();
+                    statusBar.textContent = 'Фигура добавлена';
+                } else if (currentTool === 'bubble') {
+                    if (isDragging) {
+                        saveToHistory();
+                        statusBar.textContent = 'Баббл перемещен';
+                    }
+                    isDragging = false;
+                    dragTarget = null;
+                } else if (currentTool === 'eraser') {
+                    isErasing = false;
+                    saveToHistory();
+                    statusBar.textContent = 'Стирание завершено';
+                }
+            });
+            
+            canvas.addEventListener('mouseleave', function() {
+                if (currentTool === 'text' || currentTool === 'bubble') {
+                    isDragging = false;
+                    dragTarget = null;
+                } else if (currentTool === 'brush') {
+                    isDrawing = false;
+                } else if (currentTool === 'shape') {
+                    isDrawingShape = false;
+                } else if (currentTool === 'eraser') {
+                    isErasing = false;
+                }
+                
+                if (isPanning) {
+                    isPanning = false;
+                    canvasContainer.classList.remove('panning');
+                }
+                
+                // Перерисовываем без предпросмотра
+                if (currentTool === 'shape' && isDrawingShape) {
+                    isDrawingShape = false;
+                    drawCanvas();
+                }
+            });
+            
+            // Обработчики клавиатуры
+            document.addEventListener('keydown', function(e) {
+                // Проверяем, находится ли фокус в текстовом поле
+                const activeElement = document.activeElement;
+                const isInTextInput = activeElement.tagName === 'TEXTAREA' || 
+                                      activeElement.tagName === 'INPUT' || 
+                                      activeElement.tagName === 'SELECT';
+                
+                if (isInTextInput) {
+                    // Не обрабатываем панорамирование, если фокус в текстовом поле
+                    return;
+                }
+                
+                // Undo: Ctrl+Z
+                if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+                    e.preventDefault();
+                    undo();
+                }
+                
+                // Redo: Ctrl+Y или Ctrl+Shift+Z
+                if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+                    e.preventDefault();
+                    redo();
+                }
+                
+                // Панорамирование
+                if (e.code === 'Space') {
+                    isSpacePressed = true;
+                    canvas.style.cursor = 'grab';
+                    panHint.style.display = 'block';
+                    e.preventDefault();
+                }
+            });
+            
+            document.addEventListener('keyup', function(e) {
+                // Проверяем, находится ли фокус в текстовом поле
+                const activeElement = document.activeElement;
+                const isInTextInput = activeElement.tagName === 'TEXTAREA' || 
+                                      activeElement.tagName === 'INPUT' || 
+                                      activeElement.tagName === 'SELECT';
+                
+                if (isInTextInput) {
+                    // Не обрабатываем панорамирование, если фокус в текстовом поле
+                    return;
+                }
+                
+                if (e.code === 'Space') {
+                    isSpacePressed = false;
+                    if (!isPanning) {
+                        canvas.style.cursor = 'crosshair';
+                        panHint.style.display = 'none';
+                    }
+                }
+            });
+            
+            // Отслеживаем фокус в текстовых полях
+            const textAreas = document.querySelectorAll('textarea');
+            const inputs = document.querySelectorAll('input[type="text"], input[type="range"], input[type="color"]');
+            const selects = document.querySelectorAll('select');
+            
+            textAreas.forEach(textarea => {
+                textarea.addEventListener('focus', function() {
+                    isTextInputFocused = true;
+                });
+                
+                textarea.addEventListener('blur', function() {
+                    isTextInputFocused = false;
+                });
+            });
+            
+            inputs.forEach(input => {
+                input.addEventListener('focus', function() {
+                    isTextInputFocused = true;
+                });
+                
+                input.addEventListener('blur', function() {
+                    isTextInputFocused = false;
+                });
+            });
+            
+            selects.forEach(select => {
+                select.addEventListener('focus', function() {
+                    isTextInputFocused = true;
+                });
+                
+                select.addEventListener('blur', function() {
+                    isTextInputFocused = false;
+                });
+            });
+            
+            // Обработчики колесика мыши
+            canvasContainer.addEventListener('wheel', function(e) {
+                e.preventDefault();
+                const zoomIntensity = 0.1;
+                const mousePos = getMousePos(e);
+                const wheel = e.deltaY < 0 ? 1 : -1;
+                const zoom = Math.exp(wheel * zoomIntensity);
+                
+                const worldMouseX = mousePos.x;
+                const worldMouseY = mousePos.y;
+                
+                const mouseXBefore = (e.clientX - canvas.getBoundingClientRect().left) / scale;
+                const mouseYBefore = (e.clientY - canvas.getBoundingClientRect().top) / scale;
+                
+                scale *= zoom;
+                
+                const mouseXAfter = (e.clientX - canvas.getBoundingClientRect().left) / scale;
+                const mouseYAfter = (e.clientY - canvas.getBoundingClientRect().top) / scale;
+                
+                offsetX += (mouseXBefore - mouseXAfter) * scale;
+                offsetY += (mouseYBefore - mouseYAfter) * scale;
+                
+                updateCanvasTransform();
+                statusBar.textContent = `Масштаб: ${Math.round(scale * 100)}%`;
+            });
+            
+            // ====================
+            // Инициализация событий
+            // ====================
+            
+            // Инициализация предпросмотров
+            brushSize.addEventListener('input', updateBrushPreview);
+            brushColor.addEventListener('input', updateBrushPreview);
+            eraserSize.addEventListener('input', updateEraserPreview);
+            fillTolerance.addEventListener('input', function() {
+                toleranceValue.textContent = this.value;
+            });
+            updateBrushPreview();
+            updateEraserPreview();
+            
+            // Инструменты
+            textTool.addEventListener('click', () => setActiveTool('text'));
+            brushTool.addEventListener('click', () => setActiveTool('brush'));
+            shapeTool.addEventListener('click', () => setActiveTool('shape'));
+            fillTool.addEventListener('click', () => setActiveTool('fill'));
+            bubbleTool.addEventListener('click', () => setActiveTool('bubble'));
+            eraserTool.addEventListener('click', () => setActiveTool('eraser'));
+            
+            // Фигуры
+            document.querySelectorAll('.shape-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentShape = this.getAttribute('data-shape');
+                });
+            });
+            
+            // Типы бабблов
+            document.querySelectorAll('#bubbleControls .shape-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('#bubbleControls .shape-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentBubbleType = this.getAttribute('data-bubble');
+                });
+            });
+            
+            // Кнопка заливки области
+            fillAreaBtn.addEventListener('click', function() {
+                if (currentTool === 'fill') {
+                    const tolerance = parseInt(fillTolerance.value);
+                    const fillColor = fillToolColor.value;
+                    
+                    if (fillMode.value === 'contiguous') {
+                        // Заливаем центр холста
+                        floodFill(canvas.width / 2, canvas.height / 2, fillColor, tolerance);
+                        statusBar.textContent = 'Центральная область залита';
+                    } else {
+                        // Заливаем весь холст
+                        fillEntireCanvas(fillColor);
+                        statusBar.textContent = 'Весь холст залит';
+                    }
+                    
+                    saveToHistory();
+                }
+            });
+            
+            // Табы
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-tab');
+                    
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tabContents.forEach(c => c.classList.remove('active'));
+                    
+                    tab.classList.add('active');
+                    document.getElementById(`${tabId}Tab`).classList.add('active');
+                });
+            });
+            
+            // Кнопки управления
+            addTextBtn.addEventListener('click', addText);
+            toolsAddTextBtn.addEventListener('click', addTextFromTools);
+            addBubbleBtn.addEventListener('click', addBubble);
+            undoBtn.addEventListener('click', undo);
+            redoBtn.addEventListener('click', redo);
+            
+            uploadImageBtn.addEventListener('click', function() {
+                imageUpload.click();
+            });
+            
+            imageUpload.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    loadImage(event.target.result);
+                    texts = [];
+                    drawings = [];
+                    bubbles = [];
+                    statusBar.textContent = 'Изображение загружено';
+                };
+                reader.onerror = function() {
+                    statusBar.textContent = 'Ошибка загрузки изображения';
+                };
+                reader.readAsDataURL(file);
+            });
+            
+            exportBtn.addEventListener('click', function() {
+                exportModal.style.display = 'flex';
+            });
+            
+            importBtn.addEventListener('click', function() {
+                const tempInput = document.createElement('input');
+                tempInput.type = 'file';
+                tempInput.accept = 'image/png, image/jpeg, image/jpg';
+                tempInput.onchange = function(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        loadImage(event.target.result);
+                        texts = [];
+                        drawings = [];
+                        bubbles = [];
+                        statusBar.textContent = 'Изображение импортировано';
+                    };
+                    reader.onerror = function() {
+                        statusBar.textContent = 'Ошибка импорта изображения';
+                    };
+                    reader.readAsDataURL(file);
+                };
+                tempInput.click();
+            });
+            
+            clearBtn.addEventListener('click', function() {
+                currentImage = null;
+                texts = [];
+                drawings = [];
+                bubbles = [];
+                currentPanels = 1;
+                panelBorders = [];
+                
+                updatePanelsUI();
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Холст очищен';
+            });
+            
+            clearDrawingBtn.addEventListener('click', function() {
+                drawings = [];
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Рисунки очищены';
+            });
+            
+            clearAllBtn.addEventListener('click', function() {
+                texts = [];
+                drawings = [];
+                bubbles = [];
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Все элементы удалены';
+            });
+            
+            zoomInBtn.addEventListener('click', function() {
+                scale *= 1.2;
+                updateCanvasTransform();
+                statusBar.textContent = `Масштаб: ${Math.round(scale * 100)}%`;
+            });
+            
+            zoomOutBtn.addEventListener('click', function() {
+                scale /= 1.2;
+                updateCanvasTransform();
+                statusBar.textContent = `Масштаб: ${Math.round(scale * 100)}%`;
+            });
+            
+            resetZoomBtn.addEventListener('click', function() {
+                scale = 1;
+                offsetX = 0;
+                offsetY = 0;
+                updateCanvasTransform();
+                statusBar.textContent = 'Масштаб сброшен';
+            });
+            
+            applyPanelsBtn.addEventListener('click', function() {
+                updateComicLayout();
+                saveToHistory();
+                statusBar.textContent = 'Панели применены';
+            });
+            
+            clearPanelsBtn.addEventListener('click', function() {
+                currentPanels = 1;
+                panelBorders = [];
+                
+                updatePanelsUI();
+                saveToHistory();
+                drawCanvas();
+                statusBar.textContent = 'Панели очищены';
+            });
+            
+            panelBorderWidth.addEventListener('input', function() {
+                if (panelBorders.length > 0) {
+                    drawCanvas();
+                }
+            });
+            
+            panelBorderColor.addEventListener('input', function() {
+                if (panelBorders.length > 0) {
+                    drawCanvas();
+                }
+            });
+            
+            cancelExportBtn.addEventListener('click', function() {
+                exportModal.style.display = 'none';
+            });
+            
+            confirmExportBtn.addEventListener('click', function() {
+                const format = document.querySelector('input[name="exportFormat"]:checked').value;
+                
+                const tempCanvas = document.createElement('canvas');
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                
+                tempCtx.fillStyle = 'white';
+                tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+                
+                tempCtx.drawImage(canvas, 0, 0);
+                
+                let dataUrl;
+                if (format === 'jpg') {
+                    dataUrl = tempCanvas.toDataURL('image/jpeg', 0.9);
+                } else {
+                    dataUrl = tempCanvas.toDataURL('image/png');
+                }
+                
+                const link = document.createElement('a');
+                link.download = `meme.${format === 'jpg' ? 'jpg' : 'png'}`;
+                link.href = dataUrl;
+                link.click();
+                
+                exportModal.style.display = 'none';
+                statusBar.textContent = 'Изображение экспортировано';
+            });
+            
+            // Пресеты мемов
+            document.querySelectorAll('.meme-preset').forEach(preset => {
+                preset.addEventListener('click', function() {
+                    const presetName = this.getAttribute('data-preset');
+                    const presetData = memePresets[presetName];
+                    
+                    if (presetData) {
+                        loadImage(presetData.image);
+                        texts = [];
+                        drawings = [];
+                        bubbles = [];
+                        statusBar.textContent = `Шаблон "${presetName}" загружен`;
+                    }
+                });
+            });
+            
+            // Панели комиксов
+            document.querySelectorAll('.comic-panel-item').forEach(panel => {
+                panel.addEventListener('click', function() {
+                    document.querySelectorAll('.comic-panel-item').forEach(p => p.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    currentPanels = parseInt(this.getAttribute('data-panels'));
+                    comicStatusBar.textContent = `Выбрано ${currentPanels} панелей`;
+                });
+            });
+            
+            // Инициализация приложения
+            initializeCanvas();
+        });
+    </script>
+</body>
+</html>
